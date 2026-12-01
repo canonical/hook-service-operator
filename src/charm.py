@@ -180,6 +180,7 @@ class HookServiceOperatorCharm(ops.CharmBase):
             self.on.hook_service_pebble_check_recovered, self._on_pebble_check_recovered
         )
         self.framework.observe(self.on.config_changed, self._on_config_changed)
+        self.framework.observe(self.on.update_status, self._on_update_status)
         self.framework.observe(self.on.leader_elected, self._on_leader_elected)
         self.framework.observe(self.on.leader_settings_changed, self._on_leader_settings_changed)
         self.framework.observe(self.on.collect_unit_status, self._on_collect_status)
@@ -452,6 +453,9 @@ class HookServiceOperatorCharm(ops.CharmBase):
         self._holistic_handler(event)
 
     def _on_leader_settings_changed(self, event: ops.LeaderSettingsChangedEvent) -> None:
+        self._holistic_handler(event)
+
+    def _on_update_status(self, event: ops.UpdateStatusEvent) -> None:
         self._holistic_handler(event)
 
     def _on_config_changed(self, event: ops.ConfigChangedEvent) -> None:

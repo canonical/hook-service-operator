@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import yaml
 from ops import StatusBase, testing
+from ops.pebble import ServiceStatus
 from pytest_mock import MockerFixture
 
 from constants import (
@@ -145,6 +146,20 @@ class TestConfigChangedEvent:
 
         assert state_out.unit_status == testing.ActiveStatus()
         mocked_charm_holistic_handler.assert_called_once()
+
+
+class TestUpdateStatusEvent:
+    def test_stopped_service_is_started(
+        self,
+        context: testing.Context,
+        base_state: testing.State,
+    ) -> None:
+        """No other event comes when the database was not reachable in the last one."""
+        state_out = context.run(context.on.update_status(), base_state)
+
+        container = state_out.get_container(WORKLOAD_CONTAINER)
+        assert container.service_statuses.get("hook-service") == ServiceStatus.ACTIVE
+        assert state_out.unit_status == testing.ActiveStatus()
 
 
 class TestIngressReadyEvent:
