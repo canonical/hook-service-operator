@@ -206,12 +206,13 @@ class GroupsApiIntegration:
             tls_enabled=False,
         )
 
-    def update_relation_data(self) -> bool:
+    def update_relation_data(self, *, auth_ready: bool = True) -> bool:
         """Publish resolved gRPC endpoint data to active consumers from leader."""
         if not self.is_active():
             return True
 
-        if not (endpoint := self.resolve_grpc_endpoint()):
+        if not auth_ready or not (endpoint := self.resolve_grpc_endpoint()):
+            self._provider.clear_relations_app_data()
             return False
 
         self._provider.update_relations_app_data(

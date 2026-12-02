@@ -525,6 +525,9 @@ class TestGroupsApiEvents:
             "Missing authentication configuration for groups-api"
         )
         assert state_out.get_relation(groups_api_relation.id).local_app_data == {}
+        assert WORKLOAD_CONTAINER in state_out.get_container(WORKLOAD_CONTAINER).layers or (
+            state_out.get_container(WORKLOAD_CONTAINER).layers["hook-service"] is not None
+        )
 
     def test_groups_api_with_pending_oauth_waits_and_withholds(
         self,
@@ -566,6 +569,63 @@ class TestGroupsApiEvents:
         state_out = context.run(context.on.relation_changed(groups_api_relation), state_in)
 
         assert state_out.get_relation(groups_api_relation.id).local_app_data == {}
+
+    def test_auth_loss_clears_published_groups_api_databag(
+        self,
+        context: testing.Context,
+        base_state: testing.State,
+        groups_api_relation: testing.Relation,
+    ) -> None:
+        published_rel = dataclasses.replace(
+            groups_api_relation,
+            local_app_data={
+                "grpc_address": "hook-service.test-model.svc.cluster.local:9090",
+                "tls_enabled": "false",
+            },
+        )
+        state_in = replace_state(
+            base_state,
+            relations=[published_rel] + list(base_state.relations),
+        )
+
+        state_out = context.run(context.on.config_changed(), state_in)
+
+        assert state_out.unit_status == testing.BlockedStatus(
+            "Missing authentication configuration for groups-api"
+        )
+        assert state_out.get_relation(published_rel.id).local_app_data == {}
+
+    def test_pending_grpc_route_clears_published_groups_api_databag(
+        self,
+        context: testing.Context,
+        base_state: testing.State,
+        groups_api_relation: testing.Relation,
+    ) -> None:
+        published_rel = dataclasses.replace(
+            groups_api_relation,
+            local_app_data={
+                "grpc_address": "hook-service.test-model.svc.cluster.local:9090",
+                "tls_enabled": "false",
+            },
+        )
+        pending_grpc_route = testing.Relation(
+            endpoint="grpc-route",
+            interface="traefik_route",
+            remote_app_name="traefik-grpc",
+            remote_app_data={},
+        )
+        state_in = replace_state(
+            base_state,
+            relations=[published_rel, pending_grpc_route] + list(base_state.relations),
+            config={**base_state.config, "authn_issuer": "https://auth.example.com"},
+        )
+
+        state_out = context.run(context.on.relation_changed(pending_grpc_route), state_in)
+
+        assert state_out.unit_status == testing.WaitingStatus(
+            "Waiting for grpc-route external host"
+        )
+        assert state_out.get_relation(published_rel.id).local_app_data == {}
 
 
 class TestHolisticHandler:

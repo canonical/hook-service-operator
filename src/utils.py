@@ -121,9 +121,21 @@ def authentication_config_status(charm: "HookServiceOperatorCharm") -> StatusBas
     return ActiveStatus()
 
 
+def groups_api_auth_is_ready(charm: "HookServiceOperatorCharm") -> bool:
+    """Check whether authentication is configured when groups-api is integrated."""
+    if not groups_api_integration_exists(charm):
+        return True
+    oauth_config = charm._config.get_oauth_config()
+    return charm.oauth_integration.is_ready() or bool(oauth_config.get("authn_issuer"))
+
+
 def authentication_config_is_valid(charm: "HookServiceOperatorCharm") -> bool:
-    status = authentication_config_status(charm)
-    return isinstance(status, ActiveStatus)
+    oauth_config = charm._config.get_oauth_config()
+    if not charm.oauth_integration.is_ready() and (
+        any(oauth_config.values()) and not oauth_config.get("authn_issuer")
+    ):
+        return False
+    return True
 
 
 def openfga_integration_exists_if_required(charm: "HookServiceOperatorCharm") -> bool:

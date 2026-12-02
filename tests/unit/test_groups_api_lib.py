@@ -88,6 +88,9 @@ def test_databag_models_validation_and_serialization() -> None:
 
     with pytest.raises(ValueError):
         GroupsApiRequirerData(subject="   ")
+    for bad_subject in ("a,b", "a b", "a\nb"):
+        with pytest.raises(ValueError):
+            GroupsApiRequirerData(subject=bad_subject)
 
 
 def test_provider_collects_subjects_and_publishes_on_leader() -> None:

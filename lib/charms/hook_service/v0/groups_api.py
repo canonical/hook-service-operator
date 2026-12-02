@@ -29,6 +29,11 @@ class ConsumerCharm(CharmBase):
         super().__init__(*args)
         self.groups_api = GroupsApiRequirer(self, subject="my-oidc-client-id")
 ```
+
+For charms whose OIDC client ID is obtained asynchronously (for example via an
+`oauth` relation), omit `subject` at initialization and call
+`self.groups_api.publish_subject(subject)` once the client ID is available or
+updated.
 """
 
 from __future__ import annotations
@@ -39,6 +44,7 @@ from typing import List, Optional, Union
 from ops import (
     CharmBase,
     Object,
+    LeaderElectedEvent,
     ObjectEvents,
     Relation,
     RelationBrokenEvent,
@@ -54,7 +60,7 @@ LIBID = "76420a99ce3a461e8923b5972dc6ce9c"
 LIBAPI = 0
 LIBPATCH = 1
 
-PYDEPS = ["pydantic"]
+PYDEPS = ["pydantic>=2"]
 
 RELATION_NAME = "groups-api"
 INTERFACE_NAME = "groups_api"
@@ -111,6 +117,8 @@ class GroupsApiRequirerData(BaseModel):
         stripped = value.strip()
         if not stripped:
             raise ValueError("subject must not be empty")
+        if any(c == "," or c.isspace() or ord(c) < 32 for c in stripped):
+            raise ValueError("subject must not contain commas, whitespace, or control characters")
         return stripped
 
 
@@ -208,15 +216,32 @@ class GroupsApiProvider(Object):
         if not self._charm.unit.is_leader():
             return
 
-        payload = GroupsApiProviderData(
-            grpc_address=grpc_address,
-            tls_enabled=tls_enabled,
-        ).model_dump(mode="json")
+        try:
+            payload = GroupsApiProviderData(
+                grpc_address=grpc_address,
+                tls_enabled=tls_enabled,
+            ).model_dump(mode="json")
+        except ValidationError as exc:
+            raise GroupsApiDataValidationError(
+                f"Invalid groups-api provider data: {exc}"
+            ) from exc
 
         for relation in self.active_relations:
             if relation_id is not None and relation.id != relation_id:
                 continue
             relation.data[self._charm.app].update(payload)
+
+    def clear_relations_app_data(self, relation_id: Optional[int] = None) -> None:
+        """Remove published gRPC endpoint data from active relations on the leader unit."""
+        if not self._charm.unit.is_leader():
+            return
+
+        for relation in self.active_relations:
+            if relation_id is not None and relation.id != relation_id:
+                continue
+            app_data = relation.data[self._charm.app]
+            app_data.pop("grpc_address", None)
+            app_data.pop("tls_enabled", None)
 
 
 class GroupsApiRequirer(Object):
@@ -239,6 +264,7 @@ class GroupsApiRequirer(Object):
         self.framework.observe(events.relation_created, self._on_relation_created)
         self.framework.observe(events.relation_changed, self._on_relation_changed)
         self.framework.observe(events.relation_broken, self._on_relation_broken)
+        self.framework.observe(self._charm.on.leader_elected, self._on_leader_elected)
 
     @property
     def active_relations(self) -> List[Relation]:
@@ -249,14 +275,23 @@ class GroupsApiRequirer(Object):
             if relation.active and relation.app is not None
         ]
 
+    def _publish_configured_subject(self, relation_id: Optional[int] = None) -> None:
+        if self._subject and self._subject.strip():
+            self.publish_subject(self._subject, relation_id=relation_id)
+
     def _on_relation_created(self, event: RelationCreatedEvent) -> None:
-        if self._subject is not None:
-            self.publish_subject(self._subject, relation_id=event.relation.id)
+        self._publish_configured_subject(relation_id=event.relation.id)
+
+    def _on_leader_elected(self, _event: LeaderElectedEvent) -> None:
+        self._publish_configured_subject()
 
     def _on_relation_changed(self, event: RelationChangedEvent) -> None:
+        self._publish_configured_subject(relation_id=event.relation.id)
         try:
             if self.get_grpc_info(relation_id=event.relation.id) is not None:
                 self.on.ready.emit(event.relation, app=event.relation.app)
+            else:
+                self.on.unavailable.emit(event.relation, app=event.relation.app)
         except GroupsApiDataValidationError as exc:
             logger.warning("%s", exc)
 
@@ -268,7 +303,12 @@ class GroupsApiRequirer(Object):
         if not self._charm.unit.is_leader():
             return
 
-        payload = GroupsApiRequirerData(subject=subject).model_dump(mode="json")
+        try:
+            payload = GroupsApiRequirerData(subject=subject).model_dump(mode="json")
+        except ValidationError as exc:
+            raise GroupsApiDataValidationError(
+                f"Invalid groups-api requirer subject: {exc}"
+            ) from exc
         for relation in self.active_relations:
             if relation_id is not None and relation.id != relation_id:
                 continue

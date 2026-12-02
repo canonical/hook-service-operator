@@ -96,6 +96,7 @@ from utils import (
     container_connectivity,
     database_integration_exists,
     database_resource_is_created,
+    groups_api_auth_is_ready,
     groups_api_waiting_for_grpc_route,
     migration_is_ready,
     openfga_integration_exists,
@@ -394,8 +395,7 @@ class HookServiceOperatorCharm(ops.CharmBase):
         return True
 
     def _ensure_groups_api_relation(self) -> bool:
-        self.groups_api.update_relation_data()
-        return True
+        return self.groups_api.update_relation_data(auth_ready=groups_api_auth_is_ready(self))
 
     def _ensure_database_migration(self) -> bool:
         if migration_is_ready(self):
@@ -545,7 +545,6 @@ class HookServiceOperatorCharm(ops.CharmBase):
             self._ensure_hydra_relation,
             self._ensure_internal_ingress,
             self._ensure_grpc_ingress,
-            self._ensure_groups_api_relation,
             self._ensure_database_migration,
             self._ensure_openfga_model,
             self._ensure_tls,
@@ -566,6 +565,8 @@ class HookServiceOperatorCharm(ops.CharmBase):
                 WORKLOAD_CONTAINER,
             )
             raise
+
+        self._ensure_groups_api_relation()
 
     def _get_migration_status(self) -> ops.StatusBase | None:
         try:

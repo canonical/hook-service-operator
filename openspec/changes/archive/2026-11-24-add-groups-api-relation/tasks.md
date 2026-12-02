@@ -20,7 +20,7 @@
 ## 4. Charm Reconciliation and Status Handling
 
 - [x] 4.1 Instantiate `GroupsApiIntegration`, observe `groups-api` events (`relation_created`, `relation_changed`, `relation_departed`, `relation_broken`), enforce auth/ingress gating in `_ensure_groups_api_relation` within `_holistic_handler`, pass merged subjects to `_pebble_layer`, and report waiting/blocked states in `_on_collect_status` in `src/charm.py`, verifying `tox -e lint` passes.
-- [x] 4.2 Add unit tests in `tests/unit/conftest.py` and `tests/unit/test_charm.py` covering `groups-api` join, multi-consumer subject merge, departure/broken subject removal, `grpc-route` coexistence/removal, unauthenticated `BlockedStatus`, pending OAuth `WaitingStatus`, and non-leader skip via `tox -e unit`.
+- [x] 4.2 Add unit tests in `tests/unit/conftest.py` and `tests/unit/test_charm.py` covering `groups-api` join, multi-consumer subject merge, `relation-broken` subject removal, `grpc-route` coexistence/removal, unauthenticated `BlockedStatus`, pending OAuth `WaitingStatus`, and non-leader skip via `tox -e unit`.
 - [x] 4.3 Add integration tests in `tests/integration/test_charm.py` (with any helper requirer setup if needed) covering `groups-api` endpoint publication and `AUTHENTICATION_ALLOWED_SUBJECTS` updates via `tox -e integration`.
 
 ## 5. Documentation and Rollout
@@ -37,6 +37,3 @@
 - Task 4.3 builds a minimal containerless requirer charm zip (`metadata.yaml`, `manifest.yaml`, executable hooks) at test time in `tests/integration/test_charm.py`, and reads the live Pebble plan on `hook-service/0` via a raw `socket` one-liner against `/charm/containers/hook-service/pebble.socket` (the unit container lacks the `ops` package outside the charm venv path).
 - Integration suite verified on local `k0s-ctrl` Juju controller: 12 passed, 3 skipped (`tests/integration/test_upgrade.py`), including `test_groups_api_relation` (auth-gate `blocked` state, `public:9090` TLS endpoint publication, allowed-subjects in live Pebble plan, and in-cluster fallback after `grpc-route` removal).
 
-## Workflow follow-up
-
-- Archive the change with `/openspec-archive-change` after implementation and review complete.

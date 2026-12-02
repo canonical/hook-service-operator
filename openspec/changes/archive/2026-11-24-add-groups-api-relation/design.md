@@ -56,19 +56,19 @@ Resolve `(grpc_address, tls_enabled)` in `src/integrations.py` (`GroupsApiIntegr
 
 ### 3. Auth gate when `groups-api` is active
 
-Update `authentication_config_status(charm)` in `src/utils.py` (or add a dedicated check called alongside it in `_on_collect_status` and `_holistic_handler`):
+Report status via `authentication_config_status(charm)` in `src/utils.py` (`_on_collect_status`) and gate `groups-api` publication via `groups_api_auth_is_ready(charm)` inside `_ensure_groups_api_relation` (running after `pebble_service.plan()`):
 - If no active `groups-api` relations exist: keep existing behavior (`ActiveStatus()` when no auth is set).
 - If at least one active `groups-api` relation exists:
-  - If `charm.oauth_integration.is_ready()` or `authn_issuer` is set: `ActiveStatus()`.
-  - Else if `charm.model.get_relation(OAUTH_INTEGRATION_NAME)` exists (pending OAuth client creation): `WaitingStatus("Waiting for OAuth integration readiness")` and withhold `groups-api` databag writes.
-  - Else: `BlockedStatus("Missing authentication configuration for groups-api")` and withhold `groups-api` databag writes.
+  - If `charm.oauth_integration.is_ready()` or `authn_issuer` is set: `ActiveStatus()` and publish `groups-api` databags.
+  - Else if `charm.model.get_relation(OAUTH_INTEGRATION_NAME)` exists (pending OAuth client creation): `WaitingStatus("Waiting for OAuth integration readiness")` and clear/withhold `groups-api` databag writes without halting unrelated reconciliation.
+  - Else: `BlockedStatus("Missing authentication configuration for groups-api")` and clear/withhold `groups-api` databag writes without halting unrelated reconciliation.
 
 - **Rationale:** `hook-service` falls back to `NewNoopVerifier()` when `AUTHENTICATION_ENABLED=false`. Withholding `groups-api` databag publication until auth is active ensures JAAS never receives an endpoint pointing at an unauthenticated gRPC server, while avoiding breaking existing deployments that do not use `groups-api`.
 - **Alternatives considered:** Leaving `groups-api` usable without auth. Rejected for security: `grpc-route` exposes `:9090` externally and would expose all group mappings without JWT checks.
 
 ### 4. Deterministic multi-consumer subject merge and departure cleanup
 
-`GroupsApiProvider` reads `subject` from every active relation (`rel.active and rel.app`), ignoring empty/missing values. `HookServiceOperatorCharm._pebble_layer` passes sorted, deduplicated subjects into `OAuthIntegration.get_oauth_provider_data(..., extra_subjects=...)` (or merges before rendering), producing a stable comma-separated `AUTHENTICATION_ALLOWED_SUBJECTS` string. Observing `relation_changed`, `relation_broken`, and `relation_departed` ensures departing units' subjects are removed promptly.
+`GroupsApiProvider` reads `subject` from every active relation (`rel.active and rel.app`), ignoring empty/invalid values. `HookServiceOperatorCharm._pebble_layer` passes sorted, deduplicated subjects into `OAuthIntegration.get_oauth_provider_data(..., extra_subjects=...)`, producing a stable comma-separated `AUTHENTICATION_ALLOWED_SUBJECTS` string. Observing `relation_changed`, `relation_broken`, and `relation_departed` ensures a consumer's subject is removed as soon as its relation breaks.
 
 - **Rationale:** Sorting and deduplicating prevents non-deterministic Pebble layer diffs and avoids unnecessary `hook-service` restarts across multi-unit or multi-consumer updates.
 - **Alternatives considered:** Limiting `groups-api` to `limit: 1`. Rejected because multiple internal/external services may consume `GroupsMappingService`.

@@ -29,7 +29,7 @@ External and in-cluster consumers such as JAAS need a relation to discover the H
 
 | Environment Variable | Source | Change |
 | --- | --- | --- |
-| `AUTHENTICATION_ALLOWED_SUBJECTS` | Config `authn_allowed_subjects`, `oauth` `client_id`, and active `groups-api` requirer `subject` values | Appends sorted, deduplicated consumer subjects when auth is configured. |
+| `AUTHENTICATION_ALLOWED_SUBJECTS` | Config `authn_allowed_subjects`, `oauth` `client_id`, and active `groups-api` requirer `subject` values | Merges, deduplicates, and sorts all subjects into the allowlist when auth is configured. |
 
 ## Success Metrics
 

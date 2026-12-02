@@ -3,6 +3,7 @@
 # See LICENSE file for licensing details.
 
 import logging
+import time
 import zipfile
 from pathlib import Path
 
@@ -226,15 +227,22 @@ def test_groups_api_relation(model: jubilant.Juju, tmp_path: Path) -> None:
             "AUTHENTICATION_ALLOWED_SUBJECTS"
         ]
         assert subject in allowed_subjects.split(",")
+        expected_in_cluster = {
+            "grpc_address": f"{APP_NAME}.{model.model}.svc.cluster.local:{GRPC_PORT}",
+            "tls_enabled": "false",
+        }
         with remove_integration(model, TRAEFIK_APP, GRPC_ROUTE_INTEGRATION_NAME):
+            deadline = time.monotonic() + 120
+            in_cluster_data = None
+            while time.monotonic() < deadline:
+                in_cluster_data = get_app_integration_data(
+                    model, app_name=requirer_app, integration_name=GROUPS_API_INTEGRATION_NAME
+                )
+                if in_cluster_data == expected_in_cluster:
+                    break
+                time.sleep(5)
+            assert in_cluster_data == expected_in_cluster
             wait_for_active_idle(model, apps=[APP_NAME, requirer_app], timeout=600)
-            in_cluster_data = get_app_integration_data(
-                model, app_name=requirer_app, integration_name=GROUPS_API_INTEGRATION_NAME
-            )
-            assert in_cluster_data == {
-                "grpc_address": f"{APP_NAME}.{model.model}.svc.cluster.local:{GRPC_PORT}",
-                "tls_enabled": "false",
-            }
     finally:
         model.remove_application(requirer_app, force=True, destroy_storage=True)
         model.wait(lambda s: requirer_app not in s.apps, timeout=300)

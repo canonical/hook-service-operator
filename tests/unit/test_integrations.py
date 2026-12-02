@@ -384,6 +384,7 @@ class TestGroupsApiIntegration:
         assert integration.resolve_grpc_endpoint() is None
         assert integration.update_relation_data() is False
         mocked_provider.update_relations_app_data.assert_not_called()
+        mocked_provider.clear_relations_app_data.assert_called_once_with()
 
     def test_update_relation_data_inactive_returns_true(self, mocked_provider: MagicMock) -> None:
         mocked_provider.active_relations = []
@@ -392,6 +393,14 @@ class TestGroupsApiIntegration:
         assert integration.update_relation_data() is True
         mocked_provider.update_relations_app_data.assert_not_called()
 
+    def test_update_relation_data_auth_not_ready_clears_databag(
+        self, mocked_provider: MagicMock
+    ) -> None:
+        integration = GroupsApiIntegration(mocked_provider)
+
+        assert integration.update_relation_data(auth_ready=False) is False
+        mocked_provider.update_relations_app_data.assert_not_called()
+        mocked_provider.clear_relations_app_data.assert_called_once_with()
 
 class TestOAuthProviderData:
     def test_to_env_vars_merges_and_deduplicates_subjects(self) -> None:

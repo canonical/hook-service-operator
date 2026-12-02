@@ -40,16 +40,18 @@ context: |
 
 rules:
   proposal:
+    - Write in ASD-STE100 (AST-100) with at least 80% compliance (short active-voice sentences, one idea per sentence, consistent terminology, no idioms).
     - Keep proposals concise and strictly under 400 words.
     - Include a "Non-goals" section to clarify what is out of scope for the proposal
     - Include a "Success Metrics" section defining how we will measure the impact of this feature
     - Map every proposed environmental update directly to the workload data provenance table.
   specs:
-    - Write specs in ASD-STE100 (Simplified Technical English, >=80% compliance: short active-voice sentences, one requirement per sentence, consistent terminology, no idioms)
+    - Write specs in ASD-STE100 (AST-100) with at least 80% compliance (short active-voice sentences, one requirement per sentence, consistent terminology, no idioms).
     - Include a "Purpose" section when creating a new capability spec in `openspec/specs/` to explain the rationale behind the spec (delta updates to existing capabilities omit modifying `## Purpose`)
     - Cover happy path, validation errors, and edge cases in the spec
     - Explicitly state any breaking changes or backward compatibility requirements
   design:
+    - Write in ASD-STE100 (AST-100) with at least 80% compliance (short active-voice sentences, one requirement per sentence, consistent terminology, no idioms).
     - All design decisions should be justified with trade-offs and alternatives considered
     - Include database schema considerations explicitly when applicable (this charm owns no database schema; PostgreSQL is managed by the related `postgresql-k8s` charm)
     - Include diagrams (Mermaid) or visual aids when describing complex designs
