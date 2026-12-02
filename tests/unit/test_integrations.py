@@ -402,6 +402,7 @@ class TestGroupsApiIntegration:
         mocked_provider.update_relations_app_data.assert_not_called()
         mocked_provider.clear_relations_app_data.assert_called_once_with()
 
+
 class TestOAuthProviderData:
     def test_to_env_vars_merges_and_deduplicates_subjects(self) -> None:
         data = OAuthProviderData(
