@@ -211,3 +211,70 @@ def test_requirer_invalid_provider_data_raises_validation_error() -> None:
         assert mgr.charm.events_seen == []
         with pytest.raises(GroupsApiDataValidationError):
             mgr.charm.groups_api.get_grpc_info()
+
+
+def test_provider_clear_and_requirer_unavailable_on_cleared_databag() -> None:
+    ctx = testing.Context(_ProviderCharm, meta=PROVIDER_META)
+    rel = testing.Relation(
+        endpoint="groups-api",
+        interface="groups_api",
+        remote_app_name="jaas",
+        local_app_data={"grpc_address": "hook-service:9090", "tls_enabled": "false"},
+    )
+    state_in = testing.State(leader=True, relations=[rel])
+    with ctx(ctx.on.relation_changed(rel), state_in) as mgr:
+        mgr.charm.groups_api.clear_relations_app_data()
+        state_out = mgr.run()
+    assert state_out.get_relation(rel.id).local_app_data == {}
+
+    req_ctx = testing.Context(_RequirerCharm, meta=REQUIRER_META)
+    req_rel = testing.Relation(
+        endpoint="groups-api",
+        interface="groups_api",
+        remote_app_name="hook-service",
+        remote_app_data={},
+    )
+    with req_ctx(
+        req_ctx.on.relation_changed(req_rel), testing.State(leader=True, relations=[req_rel])
+    ) as mgr:
+        mgr.run()
+        assert mgr.charm.events_seen == ["unavailable"]
+
+
+def test_requirer_leader_elected_and_empty_subject_safe() -> None:
+    class _EmptySubjectRequirer(CharmBase):
+        def __init__(self, framework):
+            super().__init__(framework)
+            self.groups_api = GroupsApiRequirer(self, subject="")
+
+    empty_ctx = testing.Context(_EmptySubjectRequirer, meta=REQUIRER_META)
+    rel = testing.Relation(
+        endpoint="groups-api", interface="groups_api", remote_app_name="hook-service"
+    )
+    state_out = empty_ctx.run(
+        empty_ctx.on.relation_created(rel), testing.State(leader=True, relations=[rel])
+    )
+    assert state_out.get_relation(rel.id).local_app_data == {}
+
+    req_ctx = testing.Context(_RequirerCharm, meta=REQUIRER_META)
+    state_out = req_ctx.run(
+        req_ctx.on.leader_elected(), testing.State(leader=True, relations=[rel])
+    )
+    assert state_out.get_relation(rel.id).local_app_data == {"subject": "jaas-client-id"}
+
+
+def test_write_methods_wrap_validation_errors() -> None:
+    prov_ctx = testing.Context(_ProviderCharm, meta=PROVIDER_META)
+    rel = testing.Relation(endpoint="groups-api", interface="groups_api", remote_app_name="jaas")
+    with prov_ctx(
+        prov_ctx.on.relation_created(rel), testing.State(leader=True, relations=[rel])
+    ) as mgr:
+        with pytest.raises(GroupsApiDataValidationError):
+            mgr.charm.groups_api.update_relations_app_data(grpc_address="", tls_enabled=False)
+
+    req_ctx = testing.Context(_RequirerCharm, meta=REQUIRER_META)
+    with req_ctx(
+        req_ctx.on.relation_created(rel), testing.State(leader=True, relations=[rel])
+    ) as mgr:
+        with pytest.raises(GroupsApiDataValidationError):
+            mgr.charm.groups_api.publish_subject("bad,subject")
