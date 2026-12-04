@@ -54,6 +54,8 @@ def test_deploy_stable(
         app=DB_APP,
         channel="14/stable",
         trust=True,
+        # TODO: remove force=True once postgresql-k8s officially supports Juju 4.0
+        force=True,
     )
 
     # Integrate
