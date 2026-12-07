@@ -126,11 +126,30 @@ def wait_for_status(
 def _assert_grpc_route_once(model: jubilant.Juju) -> None:
     """Assert the grpc-route databag and end-to-end gRPC routing once."""
     traefik_unit_data = get_unit_data(model, f"{TRAEFIK_APP}/0")
-    grpc_relations = [
-        rel["application-data"]
-        for rel in traefik_unit_data["relation-info"]
-        if rel["endpoint"] == "traefik-route" and "static" in rel.get("application-data", {})
-    ]
+    version = model.cli("version", include_model=False).strip()
+    grpc_relations = []
+    for rel in traefik_unit_data["relation-info"]:
+        if rel["endpoint"] != "traefik-route":
+            continue
+        app_data = rel.get("application-data", {})
+        if version.startswith("4."):
+            remote_unit = next(
+                (u for u in rel.get("related-units", {}) if not u.startswith(f"{TRAEFIK_APP}/")),
+                None,
+            )
+            if remote_unit:
+                remote_data = get_unit_data(model, remote_unit)
+                remote_rel = next(
+                    (
+                        r
+                        for r in remote_data.get("relation-info", [])
+                        if r["relation-id"] == rel["relation-id"]
+                    ),
+                    None,
+                )
+                app_data = remote_rel.get("application-data", {}) if remote_rel else {}
+        if "static" in app_data:
+            grpc_relations.append(app_data)
     assert len(grpc_relations) == 1
     static_cfg = yaml.safe_load(grpc_relations[0]["static"])
     assert static_cfg == {"entryPoints": {"grpc": {"address": f":{GRPC_PORT}"}}}
