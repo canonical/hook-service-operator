@@ -30,7 +30,7 @@ jobs:
       contents: write
       issues: write
     name: Publish Charm
-    uses: canonical/identity-team/.github/workflows/charm-publish.yaml@3bb917ddb9822cb50a4b51445881c347f9da9443 # v1.23.1
+    uses: canonical/identity-team/.github/workflows/charm-publish.yaml@4d022e894bfadee17a1ffe3baef6b9ca5cbb851b # v1.24.0
     with:
       destination_channel: ${{ inputs.destination_channel}}
       source_branch: ${{ inputs.source_branch}}
@@ -76,7 +76,7 @@ jobs:
       - publish
       - revision
     if: ${{ (needs.publish.outputs.channel == 'latest/edge') }}
-    uses: canonical/identity-team/.github/workflows/charm-deploy.yaml@3bb917ddb9822cb50a4b51445881c347f9da9443 # v1.23.1
+    uses: canonical/identity-team/.github/workflows/charm-deploy.yaml@4d022e894bfadee17a1ffe3baef6b9ca5cbb851b # v1.24.0
     with:
         model: blue-iam
         revision: ${{ needs.revision.outputs.revision }}
@@ -97,7 +97,7 @@ jobs:
       - publish
       - revision
     if: ${{ (needs.publish.outputs.channel == 'latest/stable') }}
-    uses: canonical/identity-team/.github/workflows/charm-deploy.yaml@3bb917ddb9822cb50a4b51445881c347f9da9443 # v1.23.1
+    uses: canonical/identity-team/.github/workflows/charm-deploy.yaml@4d022e894bfadee17a1ffe3baef6b9ca5cbb851b # v1.24.0
     with:
       model: green-iam
       revision: ${{ needs.revision.outputs.revision }}
